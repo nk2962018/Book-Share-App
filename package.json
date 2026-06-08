@@ -1,0 +1,15 @@
+{
+  "name": "book-share-app",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "web": "npm run dev -w apps/web",
+    "mobile": "npm run start -w apps/mobile",
+    "db:generate": "npm run generate -w packages/database",
+    "db:push": "npm run push -w packages/database"
+  }
+}

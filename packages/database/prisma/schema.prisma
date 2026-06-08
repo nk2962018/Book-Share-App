@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum BookStatus {
+  AVAILABLE
+  LENT
+  HIDDEN
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum TransactionStatus {
+  PENDING
+  ACTIVE
+  RETURNED
+  OVERDUE
+  CANCELLED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  role          Role      @default(USER)
+  latitude      Float?
+  longitude     Float?
+  profileImage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  books         Book[]    @relation("UserBooks")
+  
+  // Transactions where user is the lender
+  lendingHistory  LendingTransaction[] @relation("LenderRelation")
+  // Transactions where user is the borrower
+  borrowingHistory LendingTransaction[] @relation("BorrowerRelation")
+
+  // Chat relations
+  sentMessages     ChatMessage[] @relation("SentMessages")
+  receivedMessages ChatMessage[] @relation("ReceivedMessages")
+
+  // Blocking logic
+  blockedUsers     User[] @relation("UserBlocks")
+  blockedBy        User[] @relation("UserBlocks")
+}
+
+model Book {
+  id          String     @id @default(cuid())
+  title       String
+  author      String
+  isbn        String?
+  description String?
+  images      String[]
+  status      BookStatus @default(AVAILABLE)
+  visibility  Visibility @default(PUBLIC)
+  
+  ownerId     String
+  owner       User       @relation("UserBooks", fields: [ownerId], references: [id])
+  
+  transactions LendingTransaction[]
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model LendingTransaction {
+  id              String            @id @default(cuid())
+  status          TransactionStatus @default(PENDING)
+  
+  bookId          String
+  book            Book              @relation(fields: [bookId], references: [id])
+  
+  lenderId        String
+  lender          User              @relation("LenderRelation", fields: [lenderId], references: [id])
+  
+  borrowerId      String
+  borrower        User              @relation("BorrowerRelation", fields: [borrowerId], references: [id])
+  
+  price           Float             // Total price for the initial duration
+  durationMonths  Int
+  startDate       DateTime?
+  endDate         DateTime?
+  
+  extensions      Extension[]
+  lateFees        Float             @default(0)
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model Extension {
+  id              String   @id @default(cuid())
+  transactionId   String
+  transaction     LendingTransaction @relation(fields: [transactionId], references: [id])
+  
+  additionalDays  Int
+  additionalPrice Float
+  status          ExtensionStatus @default(PENDING)
+  
+  createdAt       DateTime @default(now())
+}
+
+enum ExtensionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ChatMessage {
+  id          String   @id @default(cuid())
+  content     String
+  senderId    String
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id])
+  receiverId  String
+  receiver    User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
